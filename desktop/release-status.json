@@ -1,13 +1,13 @@
 {
-  "status": "success",
-  "tag": "v2.0.2",
-  "source_commit": "7b992f195848116f925840f2ca867abca0119882",
-  "run_url": "https://github.com/Bistry-Yarik/ANIMASTER/actions/runs/42508041533",
-  "release_url": "https://github.com/Bistry-Yarik/ANIMASTER/releases/tag/v2.0.2",
+  "status": "failure",
+  "tag": "windows-editor-20261205",
+  "source_commit": "a3bc685705da430fd281ce917e7172fe5fbff5ed",
+  "run_url": "https://github.com/Bistry-Yarik/ANIMASTER/actions/runs/47532754913",
+  "release_url": "https://github.com/Bistry-Yarik/ANIMASTER/releases/tag/windows-editor-20261205",
   "install_result": "success",
-  "check_result": "success",
-  "browser_result": "success",
-  "build_result": "success",
-  "publish_result": "success",
-  "completed_at": "2026-11-08T18:07:43.4688007Z"
+  "check_result": "failure",
+  "browser_result": "skipped",
+  "build_result": "skipped",
+  "publish_result": "skipped",
+  "completed_at": "2026-12-05T14:50:59.4297647Z"
 }
