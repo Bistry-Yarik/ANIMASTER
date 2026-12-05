@@ -28,7 +28,7 @@ const brushCursor=document.createElement('div');brushCursor.id='brushCursor';bru
 let cursorPoint=null;
 function updateBrushCursor(){
  const l=selectedLayer(),r=stage.getBoundingClientRect(),p=cursorPoint;
- const show=p&&!playing&&!exporting&&!document.querySelector('dialog[open]')&&l&&l.kind!=='audio'&&l.kind!=='video'&&['pencil','eraser','territory'].includes(tool)&&p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=r.bottom;
+ const show=p&&!playing&&!exporting&&!document.querySelector('dialog[open]')&&l&&l.kind!=='audio'&&l.kind!=='video'&&['pencil','eraser','territory','push','pull'].includes(tool)&&p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=r.bottom;
  brushCursor.hidden=!show;
  stage.style.cursor=show?'none':tool==='move'?'move':'crosshair';
  if(!show)return;
@@ -323,18 +323,36 @@ function stroke(g,a,b){
  if(gesture?.l)touchDrawing(gesture.l,g.canvas);const shape=$('brushShape').value,size=+$('brush').value,variation=tool==='eraser'?0:+$('colorVariation').value/100,base=rgba().slice(0,3),seed=gesture?.seed||0;
  const shade=(x,y)=>{const rgb=varyColor(base,variation,spatialNoise(x,y,seed));return `rgb(${rgb.join(',')})`;};
  if(tool==='push'||tool==='pull'){
-  const radius=Math.max(3,size/2),left=Math.max(0,Math.floor(b.x-radius)),top=Math.max(0,Math.floor(b.y-radius));
-  const width=Math.min(W,Math.ceil(b.x+radius)+1)-left,height=Math.min(H,Math.ceil(b.y+radius)+1)-top;
-  if(width<=0||height<=0)return;
+  const distance=Math.hypot(b.x-a.x,b.y-a.y),radius=Math.max(3,size/2);
+  if(!distance)return;
+  const steps=Math.min(80,Math.ceil(distance/Math.max(2,radius/4)));
+  for(let step=1;step<=steps;step++){
+  const center={x:a.x+(b.x-a.x)*step/steps,y:a.y+(b.y-a.y)*step/steps};
+  const strength=Math.min(.12,distance/steps/radius*.22);
+  const left=Math.max(0,Math.floor(center.x-radius)),top=Math.max(0,Math.floor(center.y-radius));
+  const width=Math.min(W,Math.ceil(center.x+radius)+1)-left,height=Math.min(H,Math.ceil(center.y+radius)+1)-top;
+  if(width<=0||height<=0)continue;
   const image=g.getImageData(left,top,width,height),source=image.data.slice();
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-   const dx=left+x-b.x,dy=top+y-b.y,t=Math.hypot(dx,dy)/radius;
+   const dx=left+x-center.x,dy=top+y-center.y,t=Math.hypot(dx,dy)/radius;
    if(t>=1)continue;
-   const factor=(tool==='push'?-.8:1.6)*(1-t);
-   const sx=Math.max(0,Math.min(width-1,Math.round(x+dx*factor))),sy=Math.max(0,Math.min(height-1,Math.round(y+dy*factor)));
-   const offset=4*(sy*width+sx);image.data.set(source.subarray(offset,offset+4),4*(y*width+x));
+   const factor=(tool==='push'?-1:1)*strength*(1-t);
+   const sx=Math.max(0,Math.min(width-1,x+dx*factor)),sy=Math.max(0,Math.min(height-1,y+dy*factor));
+   const x0=Math.floor(sx),y0=Math.floor(sy),fx=sx-x0,fy=sy-y0;
+   const x1=Math.min(width-1,x0+1),y1=Math.min(height-1,y0+1);
+   const samples=[y0*width+x0,y0*width+x1,y1*width+x0,y1*width+x1];
+   const weights=[(1-fx)*(1-fy),fx*(1-fy),(1-fx)*fy,fx*fy];
+   const dest=4*(y*width+x);let alpha=0,red=0,green=0,blue=0;
+   for(let i=0;i<4;i++){
+    const offset=samples[i]*4,weight=weights[i]*source[offset+3];
+    alpha+=weight;red+=weight*source[offset];green+=weight*source[offset+1];blue+=weight*source[offset+2];
+   }
+   if(alpha)image.data.set([red/alpha,green/alpha,blue/alpha,alpha],dest);
+   else image.data.fill(0,dest,dest+4);
   }
-  g.putImageData(image,left,top);return;
+  g.putImageData(image,left,top);
+  }
+  return;
  }
  if(tool==='territory'){territoryStroke(gesture.l,g.canvas,a,b,size,frame);return;}
  g.save();g.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';
@@ -393,6 +411,21 @@ $('restoreVideoBg').onclick=()=>{const l=selectedLayer();if(!l?.chroma)return;ch
 $('tolerance').onpointerdown=()=>{if(selectedLayer()?.kind==='video'&&selectedLayer()?.chroma?.enabled)checkpoint();};
 $('addLayer').onclick=addLayer;$('deleteLayer').onclick=deleteLayer;
 $('addAlt').onclick=convertToAltA;$('addKey').onclick=addKey;$('addTween').onclick=addTween;$('undo').onclick=undo;$('redo').onclick=redo;$('deleteKey').onclick=deleteFrames;
+const canvasViewport=$('canvasViewport');
+let pan=null;
+canvasViewport.addEventListener('contextmenu',event=>event.preventDefault());
+canvasViewport.addEventListener('pointerdown',event=>{
+ if(event.button!==2)return;
+ event.preventDefault();canvasViewport.setPointerCapture(event.pointerId);
+ pan={x:event.clientX,y:event.clientY,left:canvasViewport.scrollLeft,top:canvasViewport.scrollTop};
+ canvasViewport.classList.add('panning');
+});
+canvasViewport.addEventListener('pointermove',event=>{
+ if(!pan)return;
+ canvasViewport.scrollLeft=pan.left+pan.x-event.clientX;
+ canvasViewport.scrollTop=pan.top+pan.y-event.clientY;
+});
+canvasViewport.addEventListener('lostpointercapture',()=>{pan=null;canvasViewport.classList.remove('panning');});
 let canvasZoom=1;
 stage.addEventListener('wheel',e=>{if(e.shiftKey&&!exporting){
  e.preventDefault();const delta=e.deltaY||e.deltaX;if(!delta)return;
@@ -686,7 +719,7 @@ $('textFont').onchange=updateFontPreview;updateFontPreview();
 
 $('mapShowYear').onchange=()=>{const l=selectedLayer();if(!l?.mapData)return;checkpoint();l.mapData={...l.mapData,showYear:$('mapShowYear').checked};refresh();};
 async function importClipboardFiles(files){stop();for(const file of files){try{const mime=file.type||(/\.mp3$/i.test(file.name)?'audio/mpeg':/\.(mp4|webm)$/i.test(file.name)?'video/mp4':'image/png');if(!/^(image|video|audio)\//.test(mime))throw Error('Неподдерживаемый формат');const l=await loadAsset(await readData(file),file.name||'Буфер обмена',mime);checkpoint();appendLayer(l);selected=l.id;selectedLayerIds=new Set([l.id]);if(l.media&&Number.isFinite(l.media.duration)){total=Math.max(total,Math.ceil(l.media.duration*fps));$('duration').value=total;}seekMedia();refresh();}catch(error){notice(error.message);}}}
-document.addEventListener('paste',async e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||document.querySelector('dialog[open]')||!$('textEditor').hidden||exporting)return;const files=[...(e.clipboardData?.files||[])],text=e.clipboardData?.getData('text/plain')||'';if(!files.length&&!text.trim())return;e.preventDefault();if(files.length)await importClipboardFiles(files);else{beginText();$('textContent').value=text.slice(0,5000);$('textContent').focus();}});
+document.addEventListener('paste',async e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||document.querySelector('dialog[open]')||!$('textEditor').hidden||exporting)return;const files=[...(e.clipboardData?.files||[])];if(!files.length)for(const item of e.clipboardData?.items||[]){const file=item.getAsFile();if(file)files.push(file);}const text=e.clipboardData?.getData('text/plain')||'';if(!files.length&&!text.trim())return;e.preventDefault();if(files.length)await importClipboardFiles(files);else{beginText();$('textContent').value=text.slice(0,5000);$('textContent').focus();}});
 const selectionBox=document.createElement('div');selectionBox.id='timelineSelectionBox';selectionBox.hidden=true;document.body.append(selectionBox);
 $('tracks').addEventListener('pointerdown',e=>{if(e.button!==0||exporting||e.target.closest('button,.clip-handle,.media-clip,.track-label'))return;const row=e.target.closest('.track[data-layer]'),m=timelineMetrics;if(!row||!m)return;const f=timelineFrameAt(e.clientX);boxSelection={x:e.clientX,y:e.clientY,layer:row.dataset.layer,frame:f,active:false};},true);
 function timelineFrameAt(x){const tracks=$('tracks'),m=timelineMetrics,rect=tracks.getBoundingClientRect();return Math.max(0,Math.min(total-1,m.start+Math.floor((x-rect.left+tracks.scrollLeft-TRACK_LABEL-m.prefix)/m.cellWidth)));}
