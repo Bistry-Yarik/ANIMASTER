@@ -1,6 +1,6 @@
 {
   "name": "animaster",
-  "version": "2.1.7",
+  "version": "2.1.8",
   "private": true,
   "type": "module",
   "scripts": {
@@ -84,5 +84,8 @@
       "syncDesktopName": true
     }
   },
-  "desktopName": "com.animaster.studio"
+  "desktopName": "com.animaster.studio",
+  "dependencies": {
+    "webm-muxer": "5.1.4"
+  }
 }
