@@ -27,6 +27,6 @@ export function setupI18n(onChange){
  const tree=root=>{if(root.nodeType===3){textNode(root);return;}if(root.nodeType!==1)return;element(root);const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let node;while((node=walker.nextNode())){if(node.nodeType===3)textNode(node);else element(node);}};
  const observer=new MutationObserver(records=>{observer.disconnect();for(const record of records){if(record.type==='characterData')textNode(record.target);else if(record.type==='attributes')element(record.target);else for(const node of record.addedNodes)tree(node);}observe();});
  const observe=()=>observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder','alt']});
- const apply=()=>{observer.disconnect();document.documentElement.lang=language;document.documentElement.dataset.language=language;selector.value=language;onChange();tree(document.body);document.title='ANIMASTER — '+translate('СТУДИЯ АНИМАЦИИ');observe();};
+ const apply=()=>{observer.disconnect();document.documentElement.lang=language;document.documentElement.dataset.language=language;selector.value=language;onChange();tree(document.body);document.title=window.amsAndroid?'AMS':'AMS 2.1 — '+translate('СТУДИЯ АНИМАЦИИ');observe();};
  selector.onchange=()=>{language=selector.value;try{localStorage.setItem('animaster.language',language);}catch{}apply();};apply();
 }
