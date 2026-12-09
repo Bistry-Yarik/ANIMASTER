@@ -409,7 +409,7 @@ async function play(){
  startMedia();const start=performance.now()-frame/fps*1000;let cycle=0,lastPaint=-1,lastProperties=0;
  function tick(now){
   if(!playing||run!==playbackRun)return;
-  const elapsed=Math.floor((now-start)*fps/1000),nextCycle=Math.floor(elapsed/total);
+  const elapsed=Math.max(0,Math.floor((now-start)*fps/1000)),nextCycle=Math.floor(elapsed/total);
   if(!$('loop').checked&&nextCycle>cycle){frame=total-1;paint();properties();timeline();stop();return;}
   frame=elapsed%total;
   if(nextCycle!==cycle){cycle=nextCycle;seekMedia();startMedia();}
